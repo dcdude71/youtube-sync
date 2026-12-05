@@ -29,11 +29,11 @@ services:
     container_name: piped-proxy
 
   piped:
-    # Built locally from backend/piped.jar (backend/build.sh on the laptop), because
+    # Built on voltaire from backend/piped.jar (backend/build.sh on the laptop), because
     # 1337kavin/piped:latest ships an outdated extractor that no longer gets streams.
-    # Rebuild after a new jar: docker compose build piped && docker compose up -d
+    # Build it before deploying: docker build -t piped-backend:local /docker/piped/backend
+    # No build: key on purpose, so Dockhand only needs the image, not the build folder.
     image: piped-backend:local
-    build: /docker/piped/backend
     pull_policy: never
     restart: unless-stopped
     volumes:

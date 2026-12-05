@@ -46,7 +46,7 @@ Security, now that the instance is reachable from the internet:
 
 ## First start
 
-1. On the laptop, run `backend/build.sh` (see "Backend build" below). Then copy the contents of this repo's `deploy/` folder to `/docker/piped` on voltaire, and add `/docker/piped/compose.yaml` as a stack in Dockhand.
+1. On the laptop, run `backend/build.sh` (see "Backend build" below). Then copy the contents of this repo's `deploy/` folder to `/docker/piped` on voltaire, run `docker build -t piped-backend:local /docker/piped/backend`, and add `/docker/piped/compose.yaml` as a stack in Dockhand.
 2. In `/docker/piped`, copy `.env.example` to `.env`. Set the hostnames, `HTTP_MODE`, `PIPED_PORT` and a strong `POSTGRES_PASSWORD`.
 3. Copy `config/config.properties.example` to `config/config.properties`. Fill in the three URLs and the same database password.
 4. Start the stack, open `https://<FRONTEND_HOSTNAME>` and register your account.
@@ -59,7 +59,8 @@ The official `1337kavin/piped` image was last built on 2026-05-29. Its NewPipeEx
 So the stack builds the backend image itself:
 
 - `backend/build.sh` (run on the laptop, needs JDK 21) takes upstream NewPipeExtractor at `NPE_TAG`, applies Piped's extractor patches from `backend/patches/extractor/`, builds Piped-Backend at `BACKEND_COMMIT` with `backend/patches/backend/` (the API changes since May), and writes `deploy/backend/piped.jar` and `VERSION`. Both are git-ignored.
-- `deploy/backend/Dockerfile` wraps that jar in the same runtime as the official image. `compose.yaml` builds it as `piped-backend:local`.
+- `deploy/backend/Dockerfile` wraps that jar in the same runtime as the official image. You build it on voltaire as `piped-backend:local`; `compose.yaml` only refers to that image (`pull_policy: never`), so Dockhand never pulls the outdated official one.
+- Dockhand keeps its own copy of the stack file. When `compose.yaml` changes, paste it into the stack's editor in Dockhand too, or Dockhand redeploys the old version.
 
 To update, for example when playback breaks again after a new extractor release:
 
@@ -68,7 +69,8 @@ To update, for example when playback breaks again after a new extractor release:
 backend/build.sh
 rsync -av deploy/ 192.168.6.4:/docker/piped/
 # voltaire
-cd /docker/piped && docker compose build piped && docker compose up -d
+docker build -t piped-backend:local /docker/piped/backend
+# then redeploy the stack in Dockhand (or: cd /docker/piped && docker compose up -d)
 docker exec piped-nginx sh -c 'rm -rf /tmp/pipedapi_cache/*' && docker restart piped-nginx
 ```
 
