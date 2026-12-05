@@ -46,23 +46,48 @@ Security, now that the instance is reachable from the internet:
 
 ## First start
 
-1. Copy the contents of this repo's `deploy/` folder to `/docker/piped` on voltaire, then add `/docker/piped/compose.yaml` as a stack in Dockhand.
+1. On the laptop, run `backend/build.sh` (see "Backend build" below). Then copy the contents of this repo's `deploy/` folder to `/docker/piped` on voltaire, and add `/docker/piped/compose.yaml` as a stack in Dockhand.
 2. In `/docker/piped`, copy `.env.example` to `.env`. Set the hostnames, `HTTP_MODE`, `PIPED_PORT` and a strong `POSTGRES_PASSWORD`.
 3. Copy `config/config.properties.example` to `config/config.properties`. Fill in the three URLs and the same database password.
 4. Start the stack, open `https://<FRONTEND_HOSTNAME>` and register your account.
-5. Set `DISABLE_REGISTRATION: true` in `config.properties` and restart `piped-backend`.
+5. Set `DISABLE_REGISTRATION: true` in `config.properties` and restart `piped-backend`, then `piped-nginx` (nginx keeps the backend's old address otherwise, and answers 502).
+
+## Backend build
+
+The official `1337kavin/piped` image was last built on 2026-05-29. Its NewPipeExtractor no longer gets streams from YouTube: `/streams` returns a single 360p stream, or fails with "Could not get any stream", and the web player stays black. LibreTube is not affected because it ships its own extractor.
+
+So the stack builds the backend image itself:
+
+- `backend/build.sh` (run on the laptop, needs JDK 21) takes upstream NewPipeExtractor at `NPE_TAG`, applies Piped's extractor patches from `backend/patches/extractor/`, builds Piped-Backend at `BACKEND_COMMIT` with `backend/patches/backend/` (the API changes since May), and writes `deploy/backend/piped.jar` and `VERSION`. Both are git-ignored.
+- `deploy/backend/Dockerfile` wraps that jar in the same runtime as the official image. `compose.yaml` builds it as `piped-backend:local`.
+
+To update, for example when playback breaks again after a new extractor release:
+
+```bash
+# laptop: bump NPE_TAG in backend/build.sh, then
+backend/build.sh
+rsync -av deploy/ 192.168.6.4:/docker/piped/
+# voltaire
+cd /docker/piped && docker compose build piped && docker compose up -d
+docker exec piped-nginx sh -c 'rm -rf /tmp/pipedapi_cache/*' && docker restart piped-nginx
+```
+
+Clearing the cache matters: nginx caches API answers (up to 60 minutes after last use) and a restart doesn't clear them, so videos opened before the update keep the old backend's answer. Run `docker compose` with the hostnames in `/docker/piped/.env`, or redeploy from Dockhand: Dockhand supplies its own variables, and the shell doesn't see them.
+
+Check it with `curl -s https://<BACKEND_HOSTNAME>/streams/dQw4w9WgXcQ | grep -o '"url":"https://pipedproxy' | wc -l`: a working build returns 20 or more, the broken one returns 1.
 
 ## Notes
 
 - `DISABLE_PUBSUB` and `FEED_REFRESH` are set because YouTube can't push new-video notifications to an instance that isn't public. Piped checks subscribed channels every 15 minutes instead. These settings were added to Piped in May 2026; if your image ignores them, the subscription feed only updates when a channel is opened.
 - The database lives in `/docker/piped/data/db`. Add it to voltaire's backups: it holds your subscriptions and playlists.
-- If YouTube blocks your home IP (playback fails with errors), check the Piped issue tracker first. LibreTube can still play videos because it gets them directly by default; only account sync depends on this server.
+- If playback fails again, first rebuild with the newest extractor (see "Backend build"); if that doesn't help, YouTube may be blocking your home IP: check the Piped and NewPipeExtractor issue trackers. LibreTube can still play videos because it gets them directly by default; only account sync depends on this server.
 
 ## Layout on voltaire
 
 ```
 /docker/piped/
 ├── compose.yaml
+├── backend/                  # Dockerfile + piped.jar from backend/build.sh
 ├── .env                      # from .env.example, not in git
 ├── config/config.properties  # from config.properties.example, not in git
 ├── nginx/

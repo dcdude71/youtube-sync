@@ -3,6 +3,7 @@
 #   - read hostnames / port / password from .env (nginx uses envsubst templates)
 #   - prefix container names with piped- so they don't collide with other stacks
 #   - drop watchtower (updates are handled in Dockhand)
+#   - build the backend image locally (deploy/backend) with a current extractor
 #
 # Before the first start, in /docker/piped: copy .env.example -> .env and
 # config/config.properties.example -> config/config.properties, then fill both in.
@@ -28,7 +29,12 @@ services:
     container_name: piped-proxy
 
   piped:
-    image: 1337kavin/piped:latest
+    # Built locally from backend/piped.jar (backend/build.sh on the laptop), because
+    # 1337kavin/piped:latest ships an outdated extractor that no longer gets streams.
+    # Rebuild after a new jar: docker compose build piped && docker compose up -d
+    image: piped-backend:local
+    build: /docker/piped/backend
+    pull_policy: never
     restart: unless-stopped
     volumes:
       - /docker/piped/config/config.properties:/app/config.properties:ro

@@ -1,3 +1,5 @@
 deploy/.env
 deploy/config/config.properties
 deploy/data/
+deploy/backend/piped.jar
+deploy/backend/VERSION

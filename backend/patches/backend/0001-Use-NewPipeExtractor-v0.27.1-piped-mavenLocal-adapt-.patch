@@ -1,0 +1,114 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: youtube-sync <youtube-sync@localhost>
+Date: Sat, 5 Dec 2026 10:53:21 -0500
+Subject: [PATCH] Use NewPipeExtractor v0.27.1-piped (mavenLocal); adapt to API
+ changes
+
+---
+ build.gradle                                        |  3 ++-
+ .../piped/server/handlers/PlaylistHandlers.java     |  2 +-
+ .../kavin/piped/server/handlers/StreamHandlers.java |  4 ++--
+ .../me/kavin/piped/utils/BgPoTokenProvider.java     | 13 -------------
+ .../java/me/kavin/piped/utils/CollectionUtils.java  |  4 ++--
+ 5 files changed, 7 insertions(+), 19 deletions(-)
+
+diff --git a/build.gradle b/build.gradle
+index 598f121..dd82ca6 100644
+--- a/build.gradle
++++ b/build.gradle
+@@ -5,6 +5,7 @@ plugins {
+ }
+ 
+ repositories {
++    mavenLocal()
+     mavenCentral()
+     maven { url 'https://jitpack.io' }
+ }
+@@ -16,7 +17,7 @@ dependencies {
+     implementation 'it.unimi.dsi:fastutil-core:8.5.16'
+     implementation 'commons-codec:commons-codec:1.19.0'
+     implementation 'org.bouncycastle:bcprov-jdk18on:1.81'
+-    implementation 'com.github.FireMasterK:NewPipeExtractor:c83884eb5d2e9f077348acec3a2d9e9dc920ae91'
++    implementation 'net.newpipe:extractor:v0.27.1-piped'
+     implementation 'com.github.FireMasterK:nanojson:a507525e549a836c3a8b6ab7090dca38e92942ef'
+     implementation 'com.fasterxml.jackson.core:jackson-core:2.19.2'
+     implementation 'com.fasterxml.jackson.core:jackson-annotations:2.19.2'
+diff --git a/src/main/java/me/kavin/piped/server/handlers/PlaylistHandlers.java b/src/main/java/me/kavin/piped/server/handlers/PlaylistHandlers.java
+index 1b35814..6c36659 100644
+--- a/src/main/java/me/kavin/piped/server/handlers/PlaylistHandlers.java
++++ b/src/main/java/me/kavin/piped/server/handlers/PlaylistHandlers.java
+@@ -61,7 +61,7 @@ public class PlaylistHandlers {
+         }
+ 
+         final Playlist playlist = new Playlist(info.getName(), getLastThumbnail(info.getThumbnails()),
+-                info.getDescription().getContent(), getLastThumbnail(info.getBanners()), nextpage,
++                info.getDescription().content(), getLastThumbnail(info.getBanners()), nextpage,
+                 info.getUploaderName().isEmpty() ? null : info.getUploaderName(),
+                 substringYouTube(info.getUploaderUrl()), getLastThumbnail(info.getUploaderAvatars()),
+                 (int) info.getStreamCount(), relatedStreams);
+diff --git a/src/main/java/me/kavin/piped/server/handlers/StreamHandlers.java b/src/main/java/me/kavin/piped/server/handlers/StreamHandlers.java
+index 4354265..ceb8031 100644
+--- a/src/main/java/me/kavin/piped/server/handlers/StreamHandlers.java
++++ b/src/main/java/me/kavin/piped/server/handlers/StreamHandlers.java
+@@ -342,7 +342,7 @@ public class StreamHandlers {
+                     repliespage = mapper.writeValueAsString(comment.getReplies());
+ 
+                 comments.add(new Comment(comment.getUploaderName(), getLastThumbnail(comment.getUploaderAvatars()),
+-                        comment.getCommentId(), Optional.ofNullable(comment.getCommentText()).map(Description::getContent).orElse(null), comment.getTextualUploadDate(),
++                        comment.getCommentId(), Optional.ofNullable(comment.getCommentText()).map(Description::content).orElse(null), comment.getTextualUploadDate(),
+                         substringYouTube(comment.getUploaderUrl()), repliespage, comment.getLikeCount(), comment.getReplyCount(),
+                         comment.isHeartedByUploader(), comment.isPinned(), comment.isUploaderVerified(), comment.hasCreatorReply(), comment.isChannelOwner()));
+             } catch (JsonProcessingException e) {
+@@ -380,7 +380,7 @@ public class StreamHandlers {
+                     repliespage = mapper.writeValueAsString(comment.getReplies());
+ 
+                 comments.add(new Comment(comment.getUploaderName(), getLastThumbnail(comment.getUploaderAvatars()),
+-                        comment.getCommentId(), Optional.ofNullable(comment.getCommentText()).map(Description::getContent).orElse(null), comment.getTextualUploadDate(),
++                        comment.getCommentId(), Optional.ofNullable(comment.getCommentText()).map(Description::content).orElse(null), comment.getTextualUploadDate(),
+                         substringYouTube(comment.getUploaderUrl()), repliespage, comment.getLikeCount(), comment.getReplyCount(),
+                         comment.isHeartedByUploader(), comment.isPinned(), comment.isUploaderVerified(), comment.hasCreatorReply(), comment.isChannelOwner()));
+             } catch (JsonProcessingException e) {
+diff --git a/src/main/java/me/kavin/piped/utils/BgPoTokenProvider.java b/src/main/java/me/kavin/piped/utils/BgPoTokenProvider.java
+index c7a10bf..d7bf558 100644
+--- a/src/main/java/me/kavin/piped/utils/BgPoTokenProvider.java
++++ b/src/main/java/me/kavin/piped/utils/BgPoTokenProvider.java
+@@ -85,18 +85,5 @@ public class BgPoTokenProvider implements PoTokenProvider {
+         return null;
+     }
+ 
+-    @Override
+-    public @Nullable PoTokenResult getWebEmbedClientPoToken(String videoId) {
+-        return null;
+-    }
+ 
+-    @Override
+-    public @Nullable PoTokenResult getAndroidClientPoToken(String videoId) {
+-        return null;
+-    }
+-
+-    @Override
+-    public @Nullable PoTokenResult getIosClientPoToken(String videoId) {
+-        return null;
+-    }
+ }
+diff --git a/src/main/java/me/kavin/piped/utils/CollectionUtils.java b/src/main/java/me/kavin/piped/utils/CollectionUtils.java
+index 97726c8..9de8511 100644
+--- a/src/main/java/me/kavin/piped/utils/CollectionUtils.java
++++ b/src/main/java/me/kavin/piped/utils/CollectionUtils.java
+@@ -71,11 +71,11 @@ public class CollectionUtils {
+         final List<ContentItem> relatedStreams = collectRelatedItems(info.getRelatedItems());
+ 
+         final List<MetaInfo> metaInfo = new ObjectArrayList<>();
+-        info.getMetaInfo().forEach(metaInfoItem -> metaInfo.add(new MetaInfo(metaInfoItem.getTitle(), metaInfoItem.getContent().getContent(),
++        info.getMetaInfo().forEach(metaInfoItem -> metaInfo.add(new MetaInfo(metaInfoItem.getTitle(), metaInfoItem.getContent().content(),
+                 metaInfoItem.getUrls(), metaInfoItem.getUrlTexts()
+         )));
+ 
+-        return new Streams(info.getName(), info.getDescription().getContent(),
++        return new Streams(info.getName(), info.getDescription().content(),
+                 info.getTextualUploadDate(), info.getUploadDate() != null ? info.getUploadDate().offsetDateTime().toInstant().toEpochMilli() : -1,
+                 info.getUploaderName(), substringYouTube(info.getUploaderUrl()), getLastThumbnail(info.getUploaderAvatars()),
+                 getLastThumbnail(info.getThumbnails()), info.getDuration(), info.getViewCount(), info.getLikeCount(), info.getDislikeCount(),
+-- 
+2.56.0
+
