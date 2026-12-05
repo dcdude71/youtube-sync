@@ -39,4 +39,4 @@ Android apps block plain `http://` by default, so I expect LibreTube to need **H
 
 - `DISABLE_PUBSUB` and `FEED_REFRESH` are set because YouTube can't push new-video notifications to an instance that isn't public. Piped checks subscribed channels every 15 minutes instead. These settings were added to Piped in May 2026; if your image ignores them, the subscription feed only updates when a channel is opened.
 - The database lives in `deploy/data/db`. Add it to voltaire's backups: it holds your subscriptions and playlists.
-- If YouTube blocks voltaire's IP (192.168.6.4) (playback fails with errors), check the Piped issue tracker first. LibreTube can still play videos because it gets them directly by default; only account sync depends on this server.
+- If YouTube blocks your home IP (playback fails with errors), check the Piped issue tracker first. LibreTube can still play videos because it gets them directly by default; only account sync depends on this server.
