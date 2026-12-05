@@ -1,10 +1,10 @@
-# Piped stack for voltaire, managed with Dockhand.
+# Piped stack for voltaire, managed with Dockhand. Lives in /docker/piped on voltaire.
 # Based on TeamPiped/Piped-Docker template/docker-compose.nginx.yml (2026-04), changed to:
 #   - read hostnames / port / password from .env (nginx uses envsubst templates)
 #   - prefix container names with piped- so they don't collide with other stacks
 #   - drop watchtower (updates are handled in Dockhand)
 #
-# Before the first start: copy .env.example -> .env and
+# Before the first start, in /docker/piped: copy .env.example -> .env and
 # config/config.properties.example -> config/config.properties, then fill both in.
 
 services:
@@ -31,7 +31,7 @@ services:
     image: 1337kavin/piped:latest
     restart: unless-stopped
     volumes:
-      - ./config/config.properties:/app/config.properties:ro
+      - /docker/piped/config/config.properties:/app/config.properties:ro
     depends_on:
       - postgres
     container_name: piped-backend
@@ -52,10 +52,10 @@ services:
       BACKEND_HOSTNAME: ${BACKEND_HOSTNAME}
       PROXY_HOSTNAME: ${PROXY_HOSTNAME}
     volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - /docker/piped/nginx/nginx.conf:/etc/nginx/nginx.conf:ro
       # *.template files are rendered with envsubst into /etc/nginx/conf.d at start
-      - ./nginx/templates:/etc/nginx/templates:ro
-      - ./nginx/ytproxy.conf:/etc/nginx/snippets/ytproxy.conf:ro
+      - /docker/piped/nginx/templates:/etc/nginx/templates:ro
+      - /docker/piped/nginx/ytproxy.conf:/etc/nginx/snippets/ytproxy.conf:ro
       - piped-proxy:/var/run/ytproxy
     container_name: piped-nginx
     depends_on:
@@ -67,7 +67,7 @@ services:
     image: pgautoupgrade/pgautoupgrade:16-alpine
     restart: unless-stopped
     volumes:
-      - ./data/db:/var/lib/postgresql/data
+      - /docker/piped/data/db:/var/lib/postgresql/data
     environment:
       - POSTGRES_DB=piped
       - POSTGRES_USER=piped

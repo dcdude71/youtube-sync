@@ -1,6 +1,6 @@
 # Piped on voltaire
 
-The files are in [`deploy/`](../deploy). They're Piped's official nginx setup ([TeamPiped/Piped-Docker](https://github.com/TeamPiped/Piped-Docker)) with these changes:
+The files are in [`deploy/`](../deploy) and go to `/docker/piped` on voltaire. The compose file uses absolute paths under `/docker/piped`. They're Piped's official nginx setup ([TeamPiped/Piped-Docker](https://github.com/TeamPiped/Piped-Docker)) with these changes:
 
 - Hostnames, port and database password come from `.env`.
 - nginx fills the hostnames into the files in `nginx/templates/*.conf.template` when it starts.
@@ -29,8 +29,8 @@ Android apps block plain `http://` by default, so I expect LibreTube to need **H
 
 ## First start
 
-1. In Dockhand, create a stack from this repo's `deploy/` folder, or copy the folder to voltaire.
-2. Copy `.env.example` to `.env`. Set the hostnames, `HTTP_MODE`, `PIPED_PORT` and a strong `POSTGRES_PASSWORD`.
+1. Copy the contents of this repo's `deploy/` folder to `/docker/piped` on voltaire, then add `/docker/piped/compose.yaml` as a stack in Dockhand.
+2. In `/docker/piped`, copy `.env.example` to `.env`. Set the hostnames, `HTTP_MODE`, `PIPED_PORT` and a strong `POSTGRES_PASSWORD`.
 3. Copy `config/config.properties.example` to `config/config.properties`. Fill in the three URLs and the same database password.
 4. Start the stack, open `https://<FRONTEND_HOSTNAME>` and register your account.
 5. Set `DISABLE_REGISTRATION: true` in `config.properties` and restart `piped-backend`.
@@ -38,5 +38,19 @@ Android apps block plain `http://` by default, so I expect LibreTube to need **H
 ## Notes
 
 - `DISABLE_PUBSUB` and `FEED_REFRESH` are set because YouTube can't push new-video notifications to an instance that isn't public. Piped checks subscribed channels every 15 minutes instead. These settings were added to Piped in May 2026; if your image ignores them, the subscription feed only updates when a channel is opened.
-- The database lives in `deploy/data/db`. Add it to voltaire's backups: it holds your subscriptions and playlists.
+- The database lives in `/docker/piped/data/db`. Add it to voltaire's backups: it holds your subscriptions and playlists.
 - If YouTube blocks your home IP (playback fails with errors), check the Piped issue tracker first. LibreTube can still play videos because it gets them directly by default; only account sync depends on this server.
+
+## Layout on voltaire
+
+```
+/docker/piped/
+├── compose.yaml
+├── .env                      # from .env.example, not in git
+├── config/config.properties  # from config.properties.example, not in git
+├── nginx/
+│   ├── nginx.conf
+│   ├── ytproxy.conf
+│   └── templates/*.conf.template
+└── data/db/                  # Postgres, created on first start: back this up
+```
