@@ -1,0 +1,3 @@
+deploy/.env
+deploy/config/config.properties
+deploy/data/

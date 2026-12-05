@@ -1,0 +1,46 @@
+# Copy to config.properties on moliere (not committed) and replace the CHANGE_ME values.
+# Based on TeamPiped/Piped-Docker template/config.properties (2026-04).
+
+PORT: 8080
+HTTP_WORKERS: 2
+
+# HTTP_MODE://PROXY_HOSTNAME, HTTP_MODE://BACKEND_HOSTNAME, HTTP_MODE://FRONTEND_HOSTNAME from .env
+PROXY_PART: https://CHANGE_ME_PROXY_HOSTNAME
+API_URL: https://CHANGE_ME_BACKEND_HOSTNAME
+FRONTEND_URL: https://CHANGE_ME_FRONTEND_HOSTNAME
+
+# Check new passwords against haveibeenpwned
+COMPROMISED_PASSWORD_CHECK: true
+
+# Set to true once your account(s) exist
+DISABLE_REGISTRATION: false
+
+FEED_RETENTION: 30
+DISABLE_TIMERS: false
+
+# This instance is not reachable from the internet, so YouTube's WebSub push
+# notifications can't arrive. Poll subscribed channels instead (added May 2026).
+DISABLE_PUBSUB: true
+FEED_REFRESH: true
+FEED_REFRESH_MINUTES: 15
+
+RYD_PROXY_URL: https://ryd-proxy.kavin.rocks
+DISABLE_RYD: false
+
+SPONSORBLOCK_SERVERS: https://sponsor.ajay.app,https://sponsorblock.kavin.rocks
+
+DISABLE_SERVER: false
+DISABLE_LBRY: true
+SUBSCRIPTIONS_EXPIRY: 30
+CONSENT_COOKIE: true
+
+# Matrix sync is not used
+MATRIX_SERVER: https://matrix-client.matrix.org
+
+BG_HELPER_URL: http://bg-helper:3000
+
+hibernate.connection.url: jdbc:postgresql://postgres:5432/piped
+hibernate.connection.driver_class: org.postgresql.Driver
+hibernate.dialect: org.hibernate.dialect.PostgreSQLDialect
+hibernate.connection.username: piped
+hibernate.connection.password: CHANGE_ME_SAME_AS_POSTGRES_PASSWORD

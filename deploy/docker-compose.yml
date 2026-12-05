@@ -1,0 +1,78 @@
+# Piped stack for moliere, managed with Dockhand.
+# Based on TeamPiped/Piped-Docker template/docker-compose.nginx.yml (2026-04), changed to:
+#   - read hostnames / port / password from .env (nginx uses envsubst templates)
+#   - prefix container names with piped- so they don't collide with other stacks (e.g. MinusPod)
+#   - drop watchtower (updates are handled in Dockhand)
+#
+# Before the first start: copy .env.example -> .env and
+# config/config.properties.example -> config/config.properties, then fill both in.
+
+services:
+  piped-frontend:
+    image: 1337kavin/piped-frontend:latest
+    restart: unless-stopped
+    depends_on:
+      - piped
+    environment:
+      BACKEND_HOSTNAME: ${BACKEND_HOSTNAME}
+      HTTP_MODE: ${HTTP_MODE:-https}
+    container_name: piped-frontend
+
+  piped-proxy:
+    image: 1337kavin/piped-proxy:latest
+    restart: unless-stopped
+    environment:
+      - UDS=1
+    volumes:
+      - piped-proxy:/app/socket
+    container_name: piped-proxy
+
+  piped:
+    image: 1337kavin/piped:latest
+    restart: unless-stopped
+    volumes:
+      - ./config/config.properties:/app/config.properties:ro
+    depends_on:
+      - postgres
+    container_name: piped-backend
+
+  bg-helper:
+    # Supplies PO tokens to the backend (BG_HELPER_URL in config.properties)
+    image: 1337kavin/bg-helper-server:latest
+    restart: unless-stopped
+    container_name: piped-bg-helper
+
+  nginx:
+    image: nginx:mainline-alpine
+    restart: unless-stopped
+    ports:
+      - "${PIPED_PORT:-8180}:80"
+    environment:
+      FRONTEND_HOSTNAME: ${FRONTEND_HOSTNAME}
+      BACKEND_HOSTNAME: ${BACKEND_HOSTNAME}
+      PROXY_HOSTNAME: ${PROXY_HOSTNAME}
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      # *.template files are rendered with envsubst into /etc/nginx/conf.d at start
+      - ./nginx/templates:/etc/nginx/templates:ro
+      - ./nginx/ytproxy.conf:/etc/nginx/snippets/ytproxy.conf:ro
+      - piped-proxy:/var/run/ytproxy
+    container_name: piped-nginx
+    depends_on:
+      - piped
+      - piped-proxy
+      - piped-frontend
+
+  postgres:
+    image: pgautoupgrade/pgautoupgrade:16-alpine
+    restart: unless-stopped
+    volumes:
+      - ./data/db:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_DB=piped
+      - POSTGRES_USER=piped
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
+    container_name: piped-postgres
+
+volumes:
+  piped-proxy: null
