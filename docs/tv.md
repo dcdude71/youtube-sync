@@ -19,4 +19,4 @@ The TV runs SmartTube on an Android box. Without a Google account, SmartTube kee
 
 ## Play position (nice to have)
 
-Piped doesn't store watch progress, so each app keeps its own. Syncing it would need a small service on moliere, for example `video id → position, updated_at` behind a token. LibreTube would also need patching to use it, so leave this until the TV question is settled.
+Piped doesn't store watch progress, so each app keeps its own. Syncing it would need a small service on voltaire, for example `video id → position, updated_at` behind a token. LibreTube would also need patching to use it, so leave this until the TV question is settled.

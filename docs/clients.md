@@ -6,7 +6,7 @@ Install it from F-Droid or [GitHub releases](https://github.com/libre-tube/Libre
 
 1. In **Settings → Instance**, add a custom instance with the API URL `https://<BACKEND_HOSTNAME>`.
 2. Select it as the **authentication instance** and log in with your Piped account. Subscriptions and playlists are now stored on the server.
-3. Keep getting videos directly from YouTube (the default since v31), so playback doesn't depend on moliere's proxy.
+3. Keep getting videos directly from YouTube (the default since v31), so playback doesn't depend on voltaire's proxy.
 4. Under **SponsorBlock**, choose which segments to skip (sponsor, self-promo, intro and so on).
 5. Bookmark a video with **Add to playlist → Watch later**. Create the playlist once; it then appears on every device.
 6. **Downloads** are local to each device and skip SponsorBlock segments.

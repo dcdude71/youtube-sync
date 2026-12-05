@@ -1,4 +1,4 @@
-# Copy to config.properties on moliere (not committed) and replace the CHANGE_ME values.
+# Copy to config.properties on voltaire (not committed) and replace the CHANGE_ME values.
 # Based on TeamPiped/Piped-Docker template/config.properties (2026-04).
 
 PORT: 8080

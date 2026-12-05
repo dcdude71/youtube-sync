@@ -1,6 +1,6 @@
 # Decisions
 
-## 2026-12-05: Piped on moliere + LibreTube + browser
+## 2026-12-05: Piped on voltaire + LibreTube + browser
 
 **Requirements:**
 - no Google account
@@ -20,4 +20,4 @@
 | **Grayjay** (FUTO), phone + desktop | Built-in device sync and no server. But no Android TV app, SponsorBlock support unconfirmed, and some sync reliability reports. |
 | Local apps (Tubular or PipePipe, FreeTube, SmartTube) + manual export | Nothing to host, but nothing syncs and the lists drift apart. |
 
-**Hosting:** moliere rather than racine (Synology): it's a Linux box that already runs Docker stacks (MinusPod) and is managed with Dockhand. Running at home also matters because YouTube blocks datacenter IPs, which is why almost no public instances still work.
+**Hosting:** voltaire rather than racine (Synology): it's a Linux box that already runs Docker stacks and is managed with Dockhand. Running at home also matters because YouTube blocks datacenter IPs, which is why almost no public instances still work.

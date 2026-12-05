@@ -4,7 +4,7 @@ YouTube without a Google account, with no ads, SponsorBlock, and the same subscr
 
 ## Setup
 
-A self-hosted **Piped** instance on **moliere** holds the account (subscriptions and playlists). Each device's app connects to it.
+A self-hosted **Piped** instance on **voltaire** holds the account (subscriptions and playlists). Each device's app connects to it.
 
 | Device | App | Ads / sponsors | Synced through Piped |
 |---|---|---|---|
@@ -18,14 +18,14 @@ A self-hosted **Piped** instance on **moliere** holds the account (subscriptions
 
 ## Docs
 
-- [docs/server.md](docs/server.md): deploying Piped on moliere with Dockhand
+- [docs/server.md](docs/server.md): deploying Piped on voltaire with Dockhand
 - [docs/clients.md](docs/clients.md): setting up LibreTube, the browser and the TV, and importing subscriptions
 - [docs/tv.md](docs/tv.md): the TV gap and the SmartTube fork idea
 - [docs/decisions.md](docs/decisions.md): options considered and why this one won
 
 ## Status
 
-- [ ] Piped deployed on moliere
+- [ ] Piped deployed on voltaire
 - [ ] Account created, subscriptions imported, registration disabled
 - [ ] LibreTube tested: login, feed, downloads, SponsorBlock
 - [ ] Laptop browser tested

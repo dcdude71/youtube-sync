@@ -1,4 +1,4 @@
-# Piped stack for moliere, managed with Dockhand.
+# Piped stack for voltaire, managed with Dockhand.
 # Based on TeamPiped/Piped-Docker template/docker-compose.nginx.yml (2026-04), changed to:
 #   - read hostnames / port / password from .env (nginx uses envsubst templates)
 #   - prefix container names with piped- so they don't collide with other stacks (e.g. MinusPod)
