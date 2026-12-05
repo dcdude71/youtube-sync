@@ -1,7 +1,8 @@
 proxy_cache_path /tmp/pipedapi_cache levels=1:2 keys_zone=pipedapi:4m max_size=2g inactive=60m use_temp_path=off;
 
 upstream backend {
-    server piped:8080;
+    zone backend 64k;
+    server piped:8080 resolve;
 }
 server {
     listen 80;

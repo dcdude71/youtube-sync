@@ -4,6 +4,7 @@ The files are in [`deploy/`](../deploy) and go to `/docker/piped` on voltaire. T
 
 - Hostnames, port and database password come from `.env`.
 - nginx fills the hostnames into the files in `nginx/templates/*.conf.template` when it starts.
+- nginx looks up the containers' addresses again every 10 seconds (`resolver` in `nginx.conf`, `resolve` in the templates), so restarting or recreating the backend or frontend doesn't leave nginx answering 502. Needs nginx 1.27.3 or newer, which `nginx:mainline-alpine` has.
 - Container names start with `piped-` so they don't clash with other stacks.
 - No watchtower; update the images from Dockhand instead.
 
@@ -50,7 +51,7 @@ Security, now that the instance is reachable from the internet:
 2. In `/docker/piped`, copy `.env.example` to `.env`. Set the hostnames, `HTTP_MODE`, `PIPED_PORT` and a strong `POSTGRES_PASSWORD`.
 3. Copy `config/config.properties.example` to `config/config.properties`. Fill in the three URLs and the same database password.
 4. Start the stack, open `https://<FRONTEND_HOSTNAME>` and register your account.
-5. Set `DISABLE_REGISTRATION: true` in `config.properties` and restart `piped-backend`, then `piped-nginx` (nginx keeps the backend's old address otherwise, and answers 502).
+5. Set `DISABLE_REGISTRATION: true` in `config.properties` and restart `piped-backend`.
 
 ## Backend build
 

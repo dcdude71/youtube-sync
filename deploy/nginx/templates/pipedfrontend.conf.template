@@ -1,5 +1,6 @@
 upstream frontend {
-    server piped-frontend:80;
+    zone frontend 64k;
+    server piped-frontend:80 resolve;
 }
 server {
     listen 80;
