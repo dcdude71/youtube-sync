@@ -20,12 +20,29 @@ The files are in [`deploy/`](../deploy) and go to `/docker/piped` on voltaire. T
 
 ## Hostnames
 
-Piped needs **three hostnames**: frontend, API and proxy. All three point at voltaire, and nginx tells them apart by name.
+Piped needs **three hostnames**: frontend, API and proxy. All three go to the same nginx container (`voltaire:8180`), and nginx tells them apart by the `Host` header.
 
-1. **Local DNS only:** add three records in the router, Pi-hole or AdGuard pointing at voltaire's IP (192.168.6.4). This is the simplest, but only works at home.
-2. **Reverse proxy with TLS (recommended):** put the existing reverse proxy, or one on Tailscale, in front of `voltaire:${PIPED_PORT}` for the three names. Clients get HTTPS and it works away from home if the proxy is reachable over Tailscale.
+### Cloudflare Tunnel (chosen)
 
-Android apps block plain `http://` by default, so I expect LibreTube to need **HTTPS** (unverified). That makes option 2 the safer choice.
+In Zero Trust, go to **Networks → Tunnels → your tunnel → Public hostnames** and add:
+
+| Public hostname | Service | Used by |
+|---|---|---|
+| `piped.<domain>` | `http://192.168.6.4:8180` | Laptop browser (web UI) |
+| `pipedapi.<domain>` | `http://192.168.6.4:8180` | LibreTube and the web UI (login, subscriptions, playlists) |
+| `pipedproxy.<domain>` | `http://192.168.6.4:8180` | Video and thumbnails in the web UI |
+
+If `cloudflared` runs on voltaire itself, `http://localhost:8180` works too. Keep the `Host` header as it is: don't set an "HTTP Host Header" override, because nginx needs the original name.
+
+Then set these values:
+- In `.env`: the three hostnames and `HTTP_MODE=https` (Cloudflare handles TLS; nginx stays on plain HTTP inside the LAN).
+- In `config.properties`: `https://` URLs for `PROXY_PART`, `API_URL` and `FRONTEND_URL`.
+
+Security, now that the instance is reachable from the internet:
+- **Turn off sign-ups** (`DISABLE_REGISTRATION: true`) as soon as your account exists.
+- **Don't put Cloudflare Access on `pipedapi` or `pipedproxy`.** LibreTube and the web UI call them directly and can't complete an Access login. Access on `piped.<domain>` alone is fine if you want it.
+
+**Video through Cloudflare:** watching in the browser streams every video through `pipedproxy` and therefore through Cloudflare. Cloudflare's free-plan terms restrict serving large amounts of video. One person watching should go unnoticed. LibreTube fetches video directly from YouTube by default and doesn't use the proxy, so only laptop viewing goes through Cloudflare.
 
 ## First start
 
