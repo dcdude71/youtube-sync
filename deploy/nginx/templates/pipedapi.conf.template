@@ -8,6 +8,17 @@ server {
     listen 80;
     server_name ${BACKEND_HOSTNAME};
 
+    # Stream answers hold YouTube playback URLs. The backend allows ~6 h of caching, but when
+    # YouTube invalidates those URLs sooner the video stays stuck until the cache expires.
+    location /streams/ {
+        proxy_cache pipedapi;
+        proxy_ignore_headers Cache-Control Expires;
+        proxy_cache_valid 200 5m;
+        proxy_pass http://backend;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "keep-alive";
+    }
+
     location / {
         proxy_cache pipedapi;
         proxy_pass http://backend;
