@@ -3,14 +3,17 @@
 #   - read hostnames / port / password from .env (nginx uses envsubst templates)
 #   - prefix container names with piped- so they don't collide with other stacks
 #   - drop watchtower (updates are handled in Dockhand)
-#   - build the backend image locally (deploy/backend) with a current extractor
+#   - frontend and backend are our own images, built by GitHub Actions:
+#       ghcr.io/dcdude71/piped-frontend (restyled fork, github.com/dcdude71/piped-frontend)
+#       ghcr.io/dcdude71/piped-backend  (current extractor, .github/workflows/backend-image.yml)
+#     so one pull in Dockhand updates every container
 #
 # Before the first start, in /docker/piped: copy .env.example -> .env and
 # config/config.properties.example -> config/config.properties, then fill both in.
 
 services:
   piped-frontend:
-    image: 1337kavin/piped-frontend:latest
+    image: ghcr.io/dcdude71/piped-frontend:latest
     restart: unless-stopped
     depends_on:
       - piped
@@ -29,12 +32,9 @@ services:
     container_name: piped-proxy
 
   piped:
-    # Built on voltaire from backend/piped.jar (backend/build.sh on the laptop), because
+    # Built by .github/workflows/backend-image.yml from backend/build.sh, because
     # 1337kavin/piped:latest ships an outdated extractor that no longer gets streams.
-    # Build it before deploying: docker build -t piped-backend:local /docker/piped/backend
-    # No build: key on purpose, so Dockhand only needs the image, not the build folder.
-    image: piped-backend:local
-    pull_policy: never
+    image: ghcr.io/dcdude71/piped-backend:latest
     restart: unless-stopped
     volumes:
       - /docker/piped/config/config.properties:/app/config.properties:ro

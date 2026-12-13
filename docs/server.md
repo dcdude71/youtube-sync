@@ -47,7 +47,7 @@ Security, now that the instance is reachable from the internet:
 
 ## First start
 
-1. On the laptop, run `backend/build.sh` (see "Backend build" below). Then copy the contents of this repo's `deploy/` folder to `/docker/piped` on voltaire, run `docker build -t piped-backend:local /docker/piped/backend`, and add `/docker/piped/compose.yaml` as a stack in Dockhand.
+1. Copy the contents of this repo's `deploy/` folder to `/docker/piped` on voltaire (the `backend/` folder isn't needed there any more) and add `/docker/piped/compose.yaml` as a stack in Dockhand.
 2. In `/docker/piped`, copy `.env.example` to `.env`. Set the hostnames, `HTTP_MODE`, `PIPED_PORT` and a strong `POSTGRES_PASSWORD`.
 3. Copy `config/config.properties.example` to `config/config.properties`. Fill in the three URLs and the same database password.
 4. Start the stack, open `https://<FRONTEND_HOSTNAME>` and register your account.
@@ -57,25 +57,21 @@ Security, now that the instance is reachable from the internet:
 
 The official `1337kavin/piped` image was last built on 2026-05-29. Its NewPipeExtractor no longer gets streams from YouTube: `/streams` returns a single 360p stream, or fails with "Could not get any stream", and the web player stays black. LibreTube is not affected because it ships its own extractor.
 
-So the stack builds the backend image itself:
+So the stack uses its own backend image, `ghcr.io/dcdude71/piped-backend`, built by GitHub Actions (`.github/workflows/backend-image.yml`):
 
-- `backend/build.sh` (run on the laptop, needs JDK 21) takes upstream NewPipeExtractor at `NPE_TAG`, applies Piped's extractor patches from `backend/patches/extractor/`, builds Piped-Backend at `BACKEND_COMMIT` with `backend/patches/backend/` (the API changes since May), and writes `deploy/backend/piped.jar` and `VERSION`. Both are git-ignored.
-- `deploy/backend/Dockerfile` wraps that jar in the same runtime as the official image. You build it on voltaire as `piped-backend:local`; `compose.yaml` only refers to that image (`pull_policy: never`), so Dockhand never pulls the outdated official one.
+- `backend/build.sh` takes upstream NewPipeExtractor at `NPE_TAG`, applies Piped's extractor patches from `backend/patches/extractor/`, builds Piped-Backend at `BACKEND_COMMIT` with `backend/patches/backend/` (the API changes since May), and writes `deploy/backend/piped.jar` and `VERSION`. `deploy/backend/Dockerfile` wraps that jar in the same runtime as the official image.
+- The workflow runs it on every push that touches `backend/` or `deploy/backend/`, daily when a new extractor release or Piped-Backend commit appears (and then commits the bump to `build.sh`), and every Monday anyway for base-image fixes. Images are tagged `latest` and `<backend commit>-npe-<extractor tag>`.
+- If a patch stops applying, the run fails and GitHub emails you. Fix the patch on the laptop: `backend/build.sh` still runs locally (JDK 21), with `NPE_TAG=… BACKEND_COMMIT=…` in the environment to try other versions.
+- The frontend is our own too: `ghcr.io/dcdude71/piped-frontend`, from the fork at github.com/dcdude71/piped-frontend (branch `custom`), rebuilt on every push and merged with upstream weekly.
 - Dockhand keeps its own copy of the stack file. When `compose.yaml` changes, paste it into the stack's editor in Dockhand too, or Dockhand redeploys the old version.
 
-To update, for example when playback breaks again after a new extractor release:
+To update everything: pull and redeploy the stack in Dockhand, then clear nginx's API cache:
 
 ```bash
-# laptop: bump NPE_TAG in backend/build.sh, then
-backend/build.sh
-rsync -av deploy/ 192.168.6.4:/docker/piped/
-# voltaire
-docker build -t piped-backend:local /docker/piped/backend
-# then redeploy the stack in Dockhand (or: cd /docker/piped && docker compose up -d)
 docker exec piped-nginx sh -c 'rm -rf /tmp/pipedapi_cache/*' && docker restart piped-nginx
 ```
 
-Clearing the cache matters: nginx caches API answers (up to 60 minutes after last use) and a restart doesn't clear them, so videos opened before the update keep the old backend's answer. Run `docker compose` with the hostnames in `/docker/piped/.env`, or redeploy from Dockhand: Dockhand supplies its own variables, and the shell doesn't see them.
+Clearing the cache matters after a backend update: nginx caches API answers (up to 60 minutes after last use) and a restart doesn't clear them, so videos opened before the update keep the old backend's answer. Run `docker compose` with the hostnames in `/docker/piped/.env`, or redeploy from Dockhand: Dockhand supplies its own variables, and the shell doesn't see them.
 
 Check it with `curl -s https://<BACKEND_HOSTNAME>/streams/dQw4w9WgXcQ | grep -o '"url":"https://pipedproxy' | wc -l`: a working build returns 20 or more, the broken one returns 1.
 
@@ -90,7 +86,6 @@ Check it with `curl -s https://<BACKEND_HOSTNAME>/streams/dQw4w9WgXcQ | grep -o 
 ```
 /docker/piped/
 ├── compose.yaml
-├── backend/                  # Dockerfile + piped.jar from backend/build.sh
 ├── .env                      # from .env.example, not in git
 ├── config/config.properties  # from config.properties.example, not in git
 ├── nginx/

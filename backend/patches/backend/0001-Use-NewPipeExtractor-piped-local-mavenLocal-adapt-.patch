@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: youtube-sync <youtube-sync@localhost>
 Date: Sat, 5 Dec 2026 10:53:21 -0500
-Subject: [PATCH] Use NewPipeExtractor v0.27.1-piped (mavenLocal); adapt to API
+Subject: [PATCH] Use NewPipeExtractor piped-local (mavenLocal); adapt to API
  changes
 
 ---
@@ -29,7 +29,7 @@ index 598f121..dd82ca6 100644
      implementation 'commons-codec:commons-codec:1.19.0'
      implementation 'org.bouncycastle:bcprov-jdk18on:1.81'
 -    implementation 'com.github.FireMasterK:NewPipeExtractor:c83884eb5d2e9f077348acec3a2d9e9dc920ae91'
-+    implementation 'net.newpipe:extractor:v0.27.1-piped'
++    implementation 'net.newpipe:extractor:piped-local'
      implementation 'com.github.FireMasterK:nanojson:a507525e549a836c3a8b6ab7090dca38e92942ef'
      implementation 'com.fasterxml.jackson.core:jackson-core:2.19.2'
      implementation 'com.fasterxml.jackson.core:jackson-annotations:2.19.2'

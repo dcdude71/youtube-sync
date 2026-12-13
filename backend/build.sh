@@ -13,12 +13,14 @@
 # Needs: git, JDK 21 (java/javac on PATH). Uses ~/.m2 for the extractor.
 #
 # To move to a newer extractor: change NPE_TAG, run, fix any patch conflicts.
+# NPE_TAG and BACKEND_COMMIT can also be given in the environment (CI does this to
+# try a new release before committing the bump).
 
 set -euo pipefail
 
-NPE_TAG=v0.27.1
+NPE_TAG=${NPE_TAG:-v0.27.1}
 NPE_REPO=https://github.com/TeamNewPipe/NewPipeExtractor.git
-BACKEND_COMMIT=6d0ad0698947ad3b4da72ec89d277c2f9a8ec187   # Piped-Backend master, 2026-05-29
+BACKEND_COMMIT=${BACKEND_COMMIT:-6d0ad0698947ad3b4da72ec89d277c2f9a8ec187}   # Piped-Backend master, 2026-05-29
 BACKEND_REPO=https://github.com/TeamPiped/Piped-Backend.git
 
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -40,6 +42,9 @@ fetch() {  # fetch <dir> <repo> <ref>
 echo "== NewPipeExtractor $NPE_TAG + patches"
 fetch "$WORK/npe" "$NPE_REPO" "$NPE_TAG"
 "${GIT[@]}" -C "$WORK/npe" am -q "$HERE"/patches/extractor/*.patch
+# The backend depends on net.newpipe:extractor:piped-local (patches/backend), whatever the tag.
+sed -i -E 's/^( *version = )"[^"]*"/\1"piped-local"/' "$WORK/npe/build.gradle.kts"
+grep -q 'version = "piped-local"' "$WORK/npe/build.gradle.kts"
 (cd "$WORK/npe" && ./gradlew -q publishToMavenLocal -x test -x javadoc)
 
 echo "== Piped-Backend ${BACKEND_COMMIT:0:7} + patches"
