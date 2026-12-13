@@ -34,6 +34,7 @@ fetch() {  # fetch <dir> <repo> <ref>
     if [ ! -d "$1/.git" ]; then
         git clone -q "$2" "$1"
     fi
+    git -C "$1" am --abort 2>/dev/null || true   # left over from a failed run
     git -C "$1" fetch -q --tags origin
     "${GIT[@]}" -C "$1" checkout -q -f "$3"
     git -C "$1" clean -qfdx
@@ -49,7 +50,7 @@ grep -q 'version = "piped-local"' "$WORK/npe/build.gradle.kts"
 
 echo "== Piped-Backend ${BACKEND_COMMIT:0:7} + patches"
 fetch "$WORK/backend" "$BACKEND_REPO" "$BACKEND_COMMIT"
-"${GIT[@]}" -C "$WORK/backend" am -q "$HERE"/patches/backend/*.patch
+"${GIT[@]}" -C "$WORK/backend" am -q --keep-cr "$HERE"/patches/backend/*.patch
 (cd "$WORK/backend" && ./gradlew -q shadowJar)
 
 cp "$WORK/backend/build/libs/piped-1.0-all.jar" "$OUT/piped.jar"

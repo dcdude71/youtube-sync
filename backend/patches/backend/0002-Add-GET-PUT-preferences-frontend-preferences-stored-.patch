@@ -1,0 +1,257 @@
+From de64af5cefb82c2e346900c9e5bab9d166c6640e Mon Sep 17 00:00:00 2001
+From: dcdude71 <dcdude71@users.noreply.github.com>
+Date: Sun, 13 Dec 2026 15:49:03 -0500
+Subject: [PATCH] Add GET/PUT /preferences: frontend preferences stored per
+ user
+
+Fork addition for dcdude71/piped-frontend: a user_preferences table
+(Liquibase changeset 3-0) holding the frontend's preferences as JSON,
+so they follow the login between browsers.
+---
+ .../me/kavin/piped/server/ServerLauncher.java | 15 ++++
+ .../handlers/auth/PreferencesHandlers.java    | 82 +++++++++++++++++++
+ .../piped/utils/DatabaseSessionFactory.java   |  3 +-
+ .../piped/utils/obj/db/UserPreferences.java   | 52 ++++++++++++
+ .../changelog/db.changelog-master.xml         |  1 +
+ .../changelog/version/3-user-preferences.xml  | 24 ++++++
+ 6 files changed, 176 insertions(+), 1 deletion(-)
+ create mode 100644 src/main/java/me/kavin/piped/server/handlers/auth/PreferencesHandlers.java
+ create mode 100644 src/main/java/me/kavin/piped/utils/obj/db/UserPreferences.java
+ create mode 100644 src/main/resources/changelog/version/3-user-preferences.xml
+
+diff --git a/src/main/java/me/kavin/piped/server/ServerLauncher.java b/src/main/java/me/kavin/piped/server/ServerLauncher.java
+index 8c7fe63..f67d059 100644
+--- a/src/main/java/me/kavin/piped/server/ServerLauncher.java
++++ b/src/main/java/me/kavin/piped/server/ServerLauncher.java
+@@ -13,6 +13,7 @@ import me.kavin.piped.consts.Constants;
+ import me.kavin.piped.server.handlers.*;
+ import me.kavin.piped.server.handlers.auth.AuthPlaylistHandlers;
+ import me.kavin.piped.server.handlers.auth.FeedHandlers;
++import me.kavin.piped.server.handlers.auth.PreferencesHandlers;
+ import me.kavin.piped.server.handlers.auth.StorageHandlers;
+ import me.kavin.piped.server.handlers.auth.UserHandlers;
+ import me.kavin.piped.utils.*;
+@@ -357,6 +358,20 @@ public class ServerLauncher extends MultithreadedHttpServerLauncher {
+                     } catch (Exception e) {
+                         return getErrorResponse(e, request.getPath());
+                     }
++                })).map(GET, "/preferences", AsyncServlet.ofBlocking(executor, request -> {
++                    try {
++                        return getJsonResponse(PreferencesHandlers.getResponse(request.getHeader(AUTHORIZATION)),
++                                "private, no-store");
++                    } catch (Exception e) {
++                        return getErrorResponse(e, request.getPath());
++                    }
++                })).map(PUT, "/preferences", AsyncServlet.ofBlocking(executor, request -> {
++                    try {
++                        return getJsonResponse(PreferencesHandlers.putResponse(request.getHeader(AUTHORIZATION),
++                                request.loadBody().getResult().asArray()), "private, no-store");
++                    } catch (Exception e) {
++                        return getErrorResponse(e, request.getPath());
++                    }
+                 })).map(GET, "/subscriptions/unauthenticated", AsyncServlet.ofBlocking(executor, request -> {
+                     try {
+                         return getJsonResponse(FeedHandlers.unauthenticatedSubscriptionsResponse(
+diff --git a/src/main/java/me/kavin/piped/server/handlers/auth/PreferencesHandlers.java b/src/main/java/me/kavin/piped/server/handlers/auth/PreferencesHandlers.java
+new file mode 100644
+index 0000000..f385f1c
+--- /dev/null
++++ b/src/main/java/me/kavin/piped/server/handlers/auth/PreferencesHandlers.java
+@@ -0,0 +1,82 @@
++package me.kavin.piped.server.handlers.auth;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import me.kavin.piped.utils.DatabaseHelper;
++import me.kavin.piped.utils.DatabaseSessionFactory;
++import me.kavin.piped.utils.ExceptionHandler;
++import me.kavin.piped.utils.obj.db.User;
++import me.kavin.piped.utils.obj.db.UserPreferences;
++import me.kavin.piped.utils.resp.AuthenticationFailureResponse;
++import me.kavin.piped.utils.resp.InvalidRequestResponse;
++import org.apache.commons.lang3.StringUtils;
++import org.hibernate.StatelessSession;
++
++import java.io.IOException;
++
++import static me.kavin.piped.consts.Constants.mapper;
++
++/** GET / PUT /preferences: the frontend's preferences for the logged-in user. */
++public class PreferencesHandlers {
++
++    private static final int MAX_SIZE = 64 * 1024;
++
++    private static User authenticate(String session) throws IOException {
++        if (StringUtils.isBlank(session))
++            ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("session is a required parameter"));
++        User user = DatabaseHelper.getUserFromSession(session);
++        if (user == null)
++            ExceptionHandler.throwErrorResponse(new AuthenticationFailureResponse());
++        return user;
++    }
++
++    /** {"preferences": {...} or null, "updated": epoch millis or 0} */
++    public static byte[] getResponse(String session) throws IOException {
++        User user = authenticate(session);
++        try (StatelessSession s = DatabaseSessionFactory.createStatelessSession()) {
++            UserPreferences prefs = s.get(UserPreferences.class, user.getId());
++            var node = mapper.createObjectNode();
++            if (prefs == null) {
++                node.putNull("preferences");
++                node.put("updated", 0);
++            } else {
++                node.set("preferences", mapper.readTree(prefs.getData()));
++                node.put("updated", prefs.getUpdatedAt());
++            }
++            return mapper.writeValueAsBytes(node);
++        }
++    }
++
++    /** Body: a JSON object of preferences. Replaces what was stored; answers like GET. */
++    public static byte[] putResponse(String session, byte[] body) throws IOException {
++        User user = authenticate(session);
++        if (body == null || body.length == 0 || body.length > MAX_SIZE)
++            ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("preferences must be a JSON object of at most 64 KiB"));
++        JsonNode json;
++        try {
++            json = mapper.readTree(body);
++        } catch (IOException e) {
++            json = null;
++        }
++        if (json == null || !json.isObject())
++            ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("preferences must be a JSON object"));
++
++        String data = mapper.writeValueAsString(json);
++        long now = System.currentTimeMillis();
++        try (StatelessSession s = DatabaseSessionFactory.createStatelessSession()) {
++            var tr = s.beginTransaction();
++            UserPreferences prefs = s.get(UserPreferences.class, user.getId());
++            if (prefs == null) {
++                s.insert(new UserPreferences(user.getId(), data, now));
++            } else {
++                prefs.setData(data);
++                prefs.setUpdatedAt(now);
++                s.update(prefs);
++            }
++            tr.commit();
++        }
++        var node = mapper.createObjectNode();
++        node.set("preferences", json);
++        node.put("updated", now);
++        return mapper.writeValueAsBytes(node);
++    }
++}
+diff --git a/src/main/java/me/kavin/piped/utils/DatabaseSessionFactory.java b/src/main/java/me/kavin/piped/utils/DatabaseSessionFactory.java
+index edc6089..6431c3d 100644
+--- a/src/main/java/me/kavin/piped/utils/DatabaseSessionFactory.java
++++ b/src/main/java/me/kavin/piped/utils/DatabaseSessionFactory.java
+@@ -20,7 +20,8 @@ public class DatabaseSessionFactory {
+ 
+             sessionFactory = configuration.addAnnotatedClass(User.class).addAnnotatedClass(Channel.class)
+                     .addAnnotatedClass(Video.class).addAnnotatedClass(PubSub.class).addAnnotatedClass(Playlist.class)
+-                    .addAnnotatedClass(PlaylistVideo.class).addAnnotatedClass(UnauthenticatedSubscription.class).buildSessionFactory();
++                    .addAnnotatedClass(PlaylistVideo.class).addAnnotatedClass(UnauthenticatedSubscription.class)
++                    .addAnnotatedClass(UserPreferences.class).buildSessionFactory();
+         } catch (Exception e) {
+             throw new RuntimeException(e);
+         }
+diff --git a/src/main/java/me/kavin/piped/utils/obj/db/UserPreferences.java b/src/main/java/me/kavin/piped/utils/obj/db/UserPreferences.java
+new file mode 100644
+index 0000000..61ad9aa
+--- /dev/null
++++ b/src/main/java/me/kavin/piped/utils/obj/db/UserPreferences.java
+@@ -0,0 +1,52 @@
++package me.kavin.piped.utils.obj.db;
++
++import jakarta.persistence.*;
++
++import java.io.Serializable;
++
++/** Frontend preferences of one user, stored as a JSON object so they follow the login between browsers. */
++@Entity
++@Table(name = "user_preferences")
++public class UserPreferences implements Serializable {
++
++    private static final long serialVersionUID = 1L;
++
++    @Id
++    @Column(name = "user_id")
++    private long userId;
++
++    @Column(name = "data", columnDefinition = "text", nullable = false)
++    private String data;
++
++    @Column(name = "updated_at", nullable = false)
++    private long updatedAt;
++
++    public UserPreferences() {
++    }
++
++    public UserPreferences(long userId, String data, long updatedAt) {
++        this.userId = userId;
++        this.data = data;
++        this.updatedAt = updatedAt;
++    }
++
++    public long getUserId() {
++        return userId;
++    }
++
++    public String getData() {
++        return data;
++    }
++
++    public void setData(String data) {
++        this.data = data;
++    }
++
++    public long getUpdatedAt() {
++        return updatedAt;
++    }
++
++    public void setUpdatedAt(long updatedAt) {
++        this.updatedAt = updatedAt;
++    }
++}
+diff --git a/src/main/resources/changelog/db.changelog-master.xml b/src/main/resources/changelog/db.changelog-master.xml
+index 6580a75..1bd77b0 100644
+--- a/src/main/resources/changelog/db.changelog-master.xml
++++ b/src/main/resources/changelog/db.changelog-master.xml
+@@ -7,4 +7,5 @@
+     <include file="version/0-init.xml" relativeToChangelogFile="true"/>
+     <include file="version/1-fix-subs.xml" relativeToChangelogFile="true"/>
+     <include file="version/2-fix-playlist-reordering-in-postgresql.xml" relativeToChangelogFile="true"/>
++    <include file="version/3-user-preferences.xml" relativeToChangelogFile="true"/>
+ </databaseChangeLog>
+diff --git a/src/main/resources/changelog/version/3-user-preferences.xml b/src/main/resources/changelog/version/3-user-preferences.xml
+new file mode 100644
+index 0000000..0df9f8c
+--- /dev/null
++++ b/src/main/resources/changelog/version/3-user-preferences.xml
+@@ -0,0 +1,24 @@
++<?xml version="1.0" encoding="UTF-8" standalone="no"?>
++<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
++                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
++                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
++                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
++
++    <!-- Fork: frontend preferences per user (GET / PUT /preferences) -->
++    <changeSet id="3-0" author="dcdude71">
++        <createTable tableName="user_preferences">
++            <column name="user_id" type="BIGINT">
++                <constraints primaryKey="true" nullable="false"
++                             foreignKeyName="fk_user_preferences_user_id" references="users(id)"
++                             deleteCascade="true"/>
++            </column>
++            <column name="data" type="TEXT">
++                <constraints nullable="false"/>
++            </column>
++            <column name="updated_at" type="BIGINT">
++                <constraints nullable="false"/>
++            </column>
++        </createTable>
++    </changeSet>
++
++</databaseChangeLog>
+-- 
+2.56.1
+
