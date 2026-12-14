@@ -1,0 +1,313 @@
+From 2fb2bad081ea25c08d62f5bce99d35ad0cb7f306 Mon Sep 17 00:00:00 2001
+From: dcdude71 <dcdude71@users.noreply.github.com>
+Date: Mon, 14 Dec 2026 17:43:11 -0500
+Subject: Add GET/POST /history and POST /history/clear: watch history per user
+
+Fork addition for dcdude71/piped-frontend: a watch_history table
+(Liquibase changeset 4-0) with a sequence number per change and
+tombstones for deletions, so browsers sync incrementally.
+---
+ .../me/kavin/piped/server/ServerLauncher.java |  22 ++
+ .../server/handlers/auth/HistoryHandlers.java | 189 ++++++++++++++++++
+ .../changelog/db.changelog-master.xml         |   1 +
+ .../changelog/version/4-watch-history.xml     |  42 ++++
+ 4 files changed, 254 insertions(+)
+ create mode 100644 src/main/java/me/kavin/piped/server/handlers/auth/HistoryHandlers.java
+ create mode 100644 src/main/resources/changelog/version/4-watch-history.xml
+
+diff --git a/src/main/java/me/kavin/piped/server/ServerLauncher.java b/src/main/java/me/kavin/piped/server/ServerLauncher.java
+index f67d059..efa12ab 100644
+--- a/src/main/java/me/kavin/piped/server/ServerLauncher.java
++++ b/src/main/java/me/kavin/piped/server/ServerLauncher.java
+@@ -13,6 +13,7 @@ import me.kavin.piped.consts.Constants;
+ import me.kavin.piped.server.handlers.*;
+ import me.kavin.piped.server.handlers.auth.AuthPlaylistHandlers;
+ import me.kavin.piped.server.handlers.auth.FeedHandlers;
++import me.kavin.piped.server.handlers.auth.HistoryHandlers;
+ import me.kavin.piped.server.handlers.auth.PreferencesHandlers;
+ import me.kavin.piped.server.handlers.auth.StorageHandlers;
+ import me.kavin.piped.server.handlers.auth.UserHandlers;
+@@ -372,6 +373,27 @@ public class ServerLauncher extends MultithreadedHttpServerLauncher {
+                     } catch (Exception e) {
+                         return getErrorResponse(e, request.getPath());
+                     }
++                })).map(GET, "/history", AsyncServlet.ofBlocking(executor, request -> {
++                    try {
++                        return getJsonResponse(HistoryHandlers.getResponse(request.getHeader(AUTHORIZATION),
++                                request.getQueryParameter("after")), "private, no-store");
++                    } catch (Exception e) {
++                        return getErrorResponse(e, request.getPath());
++                    }
++                })).map(POST, "/history", AsyncServlet.ofBlocking(executor, request -> {
++                    try {
++                        return getJsonResponse(HistoryHandlers.postResponse(request.getHeader(AUTHORIZATION),
++                                request.loadBody().getResult().asArray()), "private, no-store");
++                    } catch (Exception e) {
++                        return getErrorResponse(e, request.getPath());
++                    }
++                })).map(POST, "/history/clear", AsyncServlet.ofBlocking(executor, request -> {
++                    try {
++                        return getJsonResponse(HistoryHandlers.clearResponse(request.getHeader(AUTHORIZATION)),
++                                "private, no-store");
++                    } catch (Exception e) {
++                        return getErrorResponse(e, request.getPath());
++                    }
+                 })).map(GET, "/subscriptions/unauthenticated", AsyncServlet.ofBlocking(executor, request -> {
+                     try {
+                         return getJsonResponse(FeedHandlers.unauthenticatedSubscriptionsResponse(
+diff --git a/src/main/java/me/kavin/piped/server/handlers/auth/HistoryHandlers.java b/src/main/java/me/kavin/piped/server/handlers/auth/HistoryHandlers.java
+new file mode 100644
+index 0000000..10437e9
+--- /dev/null
++++ b/src/main/java/me/kavin/piped/server/handlers/auth/HistoryHandlers.java
+@@ -0,0 +1,189 @@
++package me.kavin.piped.server.handlers.auth;
++
++import com.fasterxml.jackson.databind.JsonNode;
++import com.fasterxml.jackson.databind.node.ArrayNode;
++import com.fasterxml.jackson.databind.node.ObjectNode;
++import me.kavin.piped.utils.DatabaseHelper;
++import me.kavin.piped.utils.DatabaseSessionFactory;
++import me.kavin.piped.utils.ExceptionHandler;
++import me.kavin.piped.utils.obj.db.User;
++import me.kavin.piped.utils.resp.AuthenticationFailureResponse;
++import me.kavin.piped.utils.resp.InvalidRequestResponse;
++import org.apache.commons.lang3.StringUtils;
++import org.hibernate.StatelessSession;
++
++import java.io.IOException;
++import java.util.List;
++import java.util.regex.Pattern;
++
++import static me.kavin.piped.consts.Constants.mapper;
++
++/**
++ * Watch history of the logged-in user, synced between browsers by dcdude71/piped-frontend.
++ * <p>
++ * Every change (new entry, new position, deletion) gets the next value of watch_history_seq, so a client
++ * asks for "everything after the last seq I saw". Deleted entries stay as tombstones (deleted = true) so
++ * the deletion reaches the other browsers.
++ * <ul>
++ * <li>GET /history?after=N: {"entries": [...], "cursor": last seq, "more": true if there is another page}</li>
++ * <li>POST /history {"entries": [...], "deleted": [videoId, ...]}: adds or updates entries, deletes some</li>
++ * <li>POST /history/clear: deletes every entry</li>
++ * </ul>
++ */
++public class HistoryHandlers {
++
++    private static final int PAGE_SIZE = 1000;
++    private static final int MAX_CHANGES = 1000;
++    private static final int MAX_BODY = 2 * 1024 * 1024;
++    private static final Pattern VIDEO_ID = Pattern.compile("[A-Za-z0-9_-]{11}");
++
++    private static User authenticate(String session) throws IOException {
++        if (StringUtils.isBlank(session))
++            ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("session is a required parameter"));
++        User user = DatabaseHelper.getUserFromSession(session);
++        if (user == null)
++            ExceptionHandler.throwErrorResponse(new AuthenticationFailureResponse());
++        return user;
++    }
++
++    public static byte[] getResponse(String session, String afterParam) throws IOException {
++        User user = authenticate(session);
++        long after = 0;
++        if (StringUtils.isNotBlank(afterParam)) {
++            try {
++                after = Long.parseLong(afterParam);
++            } catch (NumberFormatException e) {
++                ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("after must be a number"));
++            }
++        }
++
++        List<Object[]> rows;
++        try (StatelessSession s = DatabaseSessionFactory.createStatelessSession()) {
++            rows = s.createNativeQuery("SELECT video_id, title, duration, thumbnail, uploader_url, uploader_name, " +
++                            "watched_at, current_time_s, deleted, seq FROM watch_history " +
++                            "WHERE user_id = :user AND seq > :after ORDER BY seq LIMIT :limit", Object[].class)
++                    .setParameter("user", user.getId())
++                    .setParameter("after", after)
++                    .setParameter("limit", PAGE_SIZE + 1)
++                    .list();
++        }
++
++        boolean more = rows.size() > PAGE_SIZE;
++        if (more) rows = rows.subList(0, PAGE_SIZE);
++
++        ObjectNode node = mapper.createObjectNode();
++        ArrayNode entries = node.putArray("entries");
++        long cursor = after;
++        for (Object[] row : rows) {
++            ObjectNode e = entries.addObject();
++            e.put("videoId", (String) row[0]);
++            if (Boolean.TRUE.equals(row[8])) {
++                e.put("deleted", true);
++            } else {
++                e.put("title", (String) row[1]);
++                if (row[2] != null) e.put("duration", ((Number) row[2]).longValue());
++                e.put("thumbnail", (String) row[3]);
++                e.put("uploaderUrl", (String) row[4]);
++                e.put("uploaderName", (String) row[5]);
++                e.put("watchedAt", ((Number) row[6]).longValue());
++                if (row[7] != null) e.put("currentTime", ((Number) row[7]).doubleValue());
++            }
++            cursor = ((Number) row[9]).longValue();
++        }
++        node.put("cursor", cursor);
++        node.put("more", more);
++        return mapper.writeValueAsBytes(node);
++    }
++
++    private static String text(JsonNode e, String field, int max) {
++        JsonNode v = e.get(field);
++        if (v == null || !v.isTextual()) return null;
++        return StringUtils.truncate(v.asText(), max);
++    }
++
++    /** Adds or updates entries: watched_at keeps the latest, the position is the one sent last. */
++    public static byte[] postResponse(String session, byte[] body) throws IOException {
++        User user = authenticate(session);
++        if (body == null || body.length == 0 || body.length > MAX_BODY)
++            ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("body must be a JSON object of at most 2 MiB"));
++        JsonNode json;
++        try {
++            json = mapper.readTree(body);
++        } catch (IOException e) {
++            json = null;
++        }
++        if (json == null || !json.isObject())
++            ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("body must be a JSON object"));
++
++        JsonNode entries = json.path("entries");
++        JsonNode deleted = json.path("deleted");
++        if (entries.size() + deleted.size() > MAX_CHANGES)
++            ExceptionHandler.throwErrorResponse(new InvalidRequestResponse("at most " + MAX_CHANGES + " changes per request"));
++
++        int changed = 0;
++        try (StatelessSession s = DatabaseSessionFactory.createStatelessSession()) {
++            var tr = s.beginTransaction();
++            for (JsonNode e : entries) {
++                String videoId = text(e, "videoId", 32);
++                if (videoId == null || !VIDEO_ID.matcher(videoId).matches()) continue;
++                JsonNode time = e.get("currentTime");
++                JsonNode duration = e.get("duration");
++                changed += s.createNativeMutationQuery("INSERT INTO watch_history (user_id, video_id, title, duration, " +
++                                "thumbnail, uploader_url, uploader_name, watched_at, current_time_s, deleted, seq) " +
++                                "VALUES (:user, :video, :title, :duration, :thumbnail, :uploaderUrl, :uploaderName, " +
++                                ":watchedAt, :time, false, nextval('watch_history_seq')) " +
++                                "ON CONFLICT (user_id, video_id) DO UPDATE SET " +
++                                "title = COALESCE(EXCLUDED.title, watch_history.title), " +
++                                "duration = COALESCE(EXCLUDED.duration, watch_history.duration), " +
++                                "thumbnail = COALESCE(EXCLUDED.thumbnail, watch_history.thumbnail), " +
++                                "uploader_url = COALESCE(EXCLUDED.uploader_url, watch_history.uploader_url), " +
++                                "uploader_name = COALESCE(EXCLUDED.uploader_name, watch_history.uploader_name), " +
++                                "watched_at = CASE WHEN watch_history.deleted THEN EXCLUDED.watched_at " +
++                                "ELSE GREATEST(EXCLUDED.watched_at, watch_history.watched_at) END, " +
++                                "current_time_s = COALESCE(EXCLUDED.current_time_s, watch_history.current_time_s), " +
++                                "deleted = false, seq = nextval('watch_history_seq')")
++                        .setParameter("user", user.getId())
++                        .setParameter("video", videoId)
++                        .setParameter("title", text(e, "title", 500))
++                        .setParameter("duration", duration != null && duration.isNumber() ? duration.asLong() : null, Long.class)
++                        .setParameter("thumbnail", text(e, "thumbnail", 2000))
++                        .setParameter("uploaderUrl", text(e, "uploaderUrl", 200))
++                        .setParameter("uploaderName", text(e, "uploaderName", 500))
++                        .setParameter("watchedAt", e.path("watchedAt").asLong(System.currentTimeMillis()))
++                        .setParameter("time", time != null && time.isNumber() ? time.asDouble() : null, Double.class)
++                        .executeUpdate();
++            }
++            for (JsonNode d : deleted) {
++                String videoId = d.isTextual() ? d.asText() : null;
++                if (videoId == null || !VIDEO_ID.matcher(videoId).matches()) continue;
++                // A tombstone even for an entry the server never had: another browser may have it.
++                changed += s.createNativeMutationQuery("INSERT INTO watch_history (user_id, video_id, watched_at, " +
++                                "deleted, seq) VALUES (:user, :video, 0, true, nextval('watch_history_seq')) " +
++                                "ON CONFLICT (user_id, video_id) DO UPDATE SET deleted = true, title = NULL, " +
++                                "duration = NULL, thumbnail = NULL, uploader_url = NULL, uploader_name = NULL, " +
++                                "current_time_s = NULL, seq = nextval('watch_history_seq')")
++                        .setParameter("user", user.getId())
++                        .setParameter("video", videoId)
++                        .executeUpdate();
++            }
++            tr.commit();
++        }
++        return mapper.writeValueAsBytes(mapper.createObjectNode().put("changed", changed));
++    }
++
++    public static byte[] clearResponse(String session) throws IOException {
++        User user = authenticate(session);
++        int changed;
++        try (StatelessSession s = DatabaseSessionFactory.createStatelessSession()) {
++            var tr = s.beginTransaction();
++            changed = s.createNativeMutationQuery("UPDATE watch_history SET deleted = true, title = NULL, " +
++                            "duration = NULL, thumbnail = NULL, uploader_url = NULL, uploader_name = NULL, " +
++                            "current_time_s = NULL, seq = nextval('watch_history_seq') " +
++                            "WHERE user_id = :user AND NOT deleted")
++                    .setParameter("user", user.getId())
++                    .executeUpdate();
++            tr.commit();
++        }
++        return mapper.writeValueAsBytes(mapper.createObjectNode().put("changed", changed));
++    }
++}
+diff --git a/src/main/resources/changelog/db.changelog-master.xml b/src/main/resources/changelog/db.changelog-master.xml
+index 1bd77b0..22c95a3 100644
+--- a/src/main/resources/changelog/db.changelog-master.xml
++++ b/src/main/resources/changelog/db.changelog-master.xml
+@@ -8,4 +8,5 @@
+     <include file="version/1-fix-subs.xml" relativeToChangelogFile="true"/>
+     <include file="version/2-fix-playlist-reordering-in-postgresql.xml" relativeToChangelogFile="true"/>
+     <include file="version/3-user-preferences.xml" relativeToChangelogFile="true"/>
++    <include file="version/4-watch-history.xml" relativeToChangelogFile="true"/>
+ </databaseChangeLog>
+diff --git a/src/main/resources/changelog/version/4-watch-history.xml b/src/main/resources/changelog/version/4-watch-history.xml
+new file mode 100644
+index 0000000..afc66e7
+--- /dev/null
++++ b/src/main/resources/changelog/version/4-watch-history.xml
+@@ -0,0 +1,42 @@
++<?xml version="1.0" encoding="UTF-8" standalone="no"?>
++<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
++                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
++                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
++                   https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd">
++
++    <!-- Fork: watch history per user (GET / POST /history, POST /history/clear) -->
++    <changeSet id="4-0" author="dcdude71">
++        <createSequence sequenceName="watch_history_seq" startValue="1" incrementBy="1"/>
++        <createTable tableName="watch_history">
++            <column name="user_id" type="BIGINT">
++                <constraints nullable="false"
++                             foreignKeyName="fk_watch_history_user_id" references="users(id)"
++                             deleteCascade="true"/>
++            </column>
++            <column name="video_id" type="VARCHAR(32)">
++                <constraints nullable="false"/>
++            </column>
++            <column name="title" type="TEXT"/>
++            <column name="duration" type="BIGINT"/>
++            <column name="thumbnail" type="TEXT"/>
++            <column name="uploader_url" type="TEXT"/>
++            <column name="uploader_name" type="TEXT"/>
++            <column name="watched_at" type="BIGINT">
++                <constraints nullable="false"/>
++            </column>
++            <column name="current_time_s" type="DOUBLE PRECISION"/>
++            <column name="deleted" type="BOOLEAN" defaultValueBoolean="false">
++                <constraints nullable="false"/>
++            </column>
++            <column name="seq" type="BIGINT">
++                <constraints nullable="false"/>
++            </column>
++        </createTable>
++        <addPrimaryKey tableName="watch_history" columnNames="user_id, video_id" constraintName="pk_watch_history"/>
++        <createIndex tableName="watch_history" indexName="watch_history_user_seq_idx">
++            <column name="user_id"/>
++            <column name="seq"/>
++        </createIndex>
++    </changeSet>
++
++</databaseChangeLog>
+-- 
+2.56.1
+
