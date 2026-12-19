@@ -17,13 +17,21 @@ Install it from F-Droid or [GitHub releases](https://github.com/libre-tube/Libre
 
 Open `https://<FRONTEND_HOSTNAME>` and log in. SponsorBlock is built in (see Preferences). Bookmark the page or install it as a web app.
 
-## TV: SmartTube (for now)
+Our frontend fork also syncs the watch history and a few display settings with the login, so every browser you log in from shows the same history.
 
-Keep using SmartTube without an account. Its subscriptions aren't synced, so follow new channels on the TV by hand for now. See [tv.md](tv.md) for the plan.
+## TV: SmartTube Piped
+
+Our SmartTube fork, [dcdude71/smarttube-piped](https://github.com/dcdude71/smarttube-piped). It syncs subscriptions and playlists with Piped both ways.
+
+1. Install the `arm64-v8a` APK from the repo's latest release. It installs next to the official SmartTube and then updates itself.
+2. Don't sign in to a Google account in it.
+3. **Settings → Piped sync → Log in to a Piped server**: the API URL `https://<BACKEND_HOSTNAME>`, username and password.
+
+Details, and what to do when an upstream update breaks the fork: [tv.md](tv.md).
 
 ## Importing subscriptions
 
 Piped web: **Subscriptions → Import**. It accepts NewPipe, FreeTube and Google Takeout files.
 
-- **From SmartTube:** check whether your version can export subscriptions (backup settings). If it can't, re-subscribe by hand in Piped. That's a one-time job.
+- **From SmartTube:** the official app and SmartTube Piped keep separate lists. SmartTube Piped's first sync merges its own list with Piped's, so channels followed there reach Piped without exporting anything.
 - **Afterwards:** export from Piped (**Subscriptions → Export**) whenever you want an offline backup.
