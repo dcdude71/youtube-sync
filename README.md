@@ -9,24 +9,26 @@ A self-hosted **Piped** instance on **voltaire** holds the account (subscription
 | Device | App | Ads / sponsors | Synced through Piped |
 |---|---|---|---|
 | Phone, tablet | [LibreTube](https://github.com/libre-tube/LibreTube) | No ads; SponsorBlock, also on downloaded videos | Subscriptions, playlists |
-| Laptop | Piped web page | No ads; SponsorBlock built in | Subscriptions, playlists |
-| TV (Android box) | SmartTube (for now) | No ads; SponsorBlock | **Not synced yet**, see [docs/tv.md](docs/tv.md) |
+| Laptop | Piped web page (our fork, [dcdude71/piped-frontend](https://github.com/dcdude71/piped-frontend)) | No ads; SponsorBlock built in | Subscriptions, playlists, watch history, some settings |
+| TV (Shield) | SmartTube Piped (our fork, [dcdude71/smarttube-piped](https://github.com/dcdude71/smarttube-piped)) | No ads; SponsorBlock | Subscriptions, playlists (two-way) |
 
 - **Bookmarks** are a Piped playlist named `Watch later`.
 - **Offline viewing:** use LibreTube downloads on the phone or tablet.
-- **Play position** is saved on each device and not synced (nice to have, see [docs/tv.md](docs/tv.md)).
+- **Watch history** syncs between browsers through the backend's `/history` endpoints (patch `backend/patches/0003`). LibreTube and SmartTube keep their own history.
+- **Play position** is saved on each device and not synced.
 
 ## Docs
 
 - [docs/server.md](docs/server.md): deploying Piped on voltaire with Dockhand
 - [docs/clients.md](docs/clients.md): setting up LibreTube, the browser and the TV, and importing subscriptions
-- [docs/tv.md](docs/tv.md): the TV gap and the SmartTube fork idea
+- [docs/tv.md](docs/tv.md): why the TV needed a SmartTube fork (written before it existed)
 - [docs/decisions.md](docs/decisions.md): options considered and why this one won
 
 ## Status
 
-- [ ] Piped deployed on voltaire
-- [ ] Account created, subscriptions imported, registration disabled
-- [ ] LibreTube tested: login, feed, downloads, SponsorBlock
-- [ ] Laptop browser tested
-- [ ] Decide on TV sync (SmartTube fork or not)
+- [x] Piped deployed on voltaire (own backend and frontend images, built by GitHub Actions)
+- [x] Account created, subscriptions imported, registration disabled
+- [x] LibreTube tested: login, feed, downloads, SponsorBlock
+- [x] Laptop browser tested (HLS by default, so long videos play to the end)
+- [x] TV sync: SmartTube Piped fork, released by its own workflow on each new upstream SmartTube release
+- [ ] Backups of the Piped database (`/docker/piped/data/db`)
