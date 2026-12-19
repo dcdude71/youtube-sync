@@ -21,7 +21,7 @@ A self-hosted **Piped** instance on **voltaire** holds the account (subscription
 
 - [docs/server.md](docs/server.md): deploying Piped on voltaire with Dockhand
 - [docs/clients.md](docs/clients.md): setting up LibreTube, the browser and the TV, and importing subscriptions
-- [docs/tv.md](docs/tv.md): why the TV needed a SmartTube fork (written before it existed)
+- [docs/tv.md](docs/tv.md): the SmartTube Piped fork on the TV: what syncs, setup, how it follows upstream
 - [docs/decisions.md](docs/decisions.md): options considered and why this one won
 
 ## Status
