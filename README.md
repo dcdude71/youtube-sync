@@ -10,11 +10,11 @@ A self-hosted **Piped** instance on **voltaire** holds the account (subscription
 |---|---|---|---|
 | Phone, tablet | [LibreTube](https://github.com/libre-tube/LibreTube) | No ads; SponsorBlock, also on downloaded videos | Subscriptions, playlists |
 | Laptop | Piped web page (our fork, [dcdude71/piped-frontend](https://github.com/dcdude71/piped-frontend)) | No ads; SponsorBlock built in | Subscriptions, playlists, watch history, some settings |
-| TV (Shield) | SmartTube Piped (our fork, [dcdude71/smarttube-piped](https://github.com/dcdude71/smarttube-piped)) | No ads; SponsorBlock | Subscriptions, playlists (two-way) |
+| TV (Shield) | SmartTube Piped (our fork, [dcdude71/smarttube-piped](https://github.com/dcdude71/smarttube-piped)) | No ads; SponsorBlock | Subscriptions, playlists (two-way); watch history (TV → Piped) |
 
 - **Bookmarks** are a Piped playlist named `Watch later`.
 - **Offline viewing:** use LibreTube downloads on the phone or tablet.
-- **Watch history** syncs between browsers through the backend's `/history` endpoints (patch `backend/patches/0003`). LibreTube and SmartTube keep their own history.
+- **Watch history** syncs between browsers through the backend's `/history` endpoints (patch `backend/patches/0003`). The TV adds what it plays to it (one way, from SmartTube Piped 32.99-piped.1). LibreTube keeps its own history.
 - **Play position** is saved on each device and not synced.
 
 ## Docs
