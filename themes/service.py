@@ -209,7 +209,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _list(self, db, user_id):
         updated, shown = visible(db, user_id)
-        self._send(200, {"updated": updated, "pending": updated is None, "themes": [public(t) for t in shown]})
+        hidden = db.execute("SELECT count(*) FROM hidden WHERE user_id = ?", (user_id,)).fetchone()[0]
+        self._send(200, {"updated": updated, "pending": updated is None or (not shown and run_lock.locked()),
+                         "hiddenCount": hidden, "themes": [public(t) for t in shown]})
 
     def do_GET(self):
         path = self.path.split("?")[0].rstrip("/")

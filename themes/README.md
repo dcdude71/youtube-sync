@@ -29,7 +29,7 @@ authenticated calls:
 
 | Call | Does |
 |---|---|
-| `GET /themes` | `{updated, pending, themes: [{id, name, query, category, channels, watchedCount, videos}]}`. `videos` are Piped stream items. `pending` is true until the first run for this user has finished; the first call starts that run. |
+| `GET /themes` | `{updated, pending, hiddenCount, themes: [{id, name, query, category, channels, watchedCount, videos}]}`. `videos` are Piped stream items. `pending` is true until the first run for this user has finished; the first call starts that run. |
 | `POST /themes/{id}/hide` | Hides a theme. Answers with the updated list. |
 | `POST /themes/unhide` | Shows hidden themes again (from the next run, which starts right away). |
 | `GET /themes/health` | `{ok: true}` |
