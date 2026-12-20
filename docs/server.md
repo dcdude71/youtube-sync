@@ -17,7 +17,8 @@ The files are in [`deploy/`](../deploy) and go to `/docker/piped` on voltaire. T
 | `piped-frontend` | Web UI used on the laptop |
 | `bg-helper` | Generates PO tokens that YouTube now requires |
 | `nginx` | Routes the three hostnames to the right containers |
-| `postgres` | Accounts, subscriptions, playlists |
+| `postgres` | Accounts, subscriptions, playlists, watch history |
+| `themes` | Learns viewing themes from watch history every night and suggests videos for each ([themes/](../themes/README.md)) |
 
 ## Hostnames
 
@@ -94,3 +95,5 @@ Check it with `curl -s https://<BACKEND_HOSTNAME>/streams/dQw4w9WgXcQ | grep -o 
 │   └── templates/*.conf.template
 └── data/db/                  # Postgres, created on first start: back this up
 ```
+
+The themes service keeps its own data in the Docker volume `piped-themes`: hidden themes and cached video details. It rebuilds everything else every night.

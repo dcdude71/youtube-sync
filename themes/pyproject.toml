@@ -1,0 +1,17 @@
+[project]
+name = "piped-themes"
+version = "0.1.0"
+description = "Learns viewing themes from Piped watch history and suggests videos for each"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "fastembed>=0.4",
+    "scikit-learn>=1.5",
+    "numpy>=1.26",
+    "requests>=2.32",
+    "psycopg[binary]>=3.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]

@@ -4,9 +4,20 @@ upstream backend {
     zone backend 64k;
     server piped:8080 resolve;
 }
+upstream themes {
+    zone themes 64k;
+    server themes:8000 resolve;
+}
 server {
     listen 80;
     server_name ${BACKEND_HOSTNAME};
+
+    # Viewing themes (the themes container): per-user answers, never cached
+    location /themes {
+        proxy_pass http://themes;
+        proxy_http_version 1.1;
+        proxy_set_header Connection "keep-alive";
+    }
 
     # Stream answers hold YouTube playback URLs. The backend allows ~6 h of caching, but when
     # YouTube invalidates those URLs sooner the video stays stuck until the cache expires.

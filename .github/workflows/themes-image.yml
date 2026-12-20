@@ -1,0 +1,56 @@
+# Tests the themes service and builds ghcr.io/dcdude71/piped-themes:latest from themes/,
+# so Dockhand can pull it like the other images.
+#
+#   - push touching themes/: test, then build what's committed
+#   - Mondays: rebuild, so the Python base image picks up security fixes
+
+name: Themes image
+
+on:
+    push:
+        branches: [main]
+        paths: ["themes/**", ".github/workflows/themes-image.yml"]
+    schedule:
+        - cron: "17 7 * * 1"
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    packages: write
+
+concurrency:
+    group: themes-image
+    cancel-in-progress: false
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        steps:
+            - uses: actions/checkout@v6
+
+            - uses: astral-sh/setup-uv@v7
+
+            - name: Test
+              working-directory: themes
+              run: uv run --frozen pytest -q
+
+            - uses: docker/setup-buildx-action@v4
+
+            - uses: docker/login-action@v4
+              with:
+                  registry: ghcr.io
+                  username: ${{ github.actor }}
+                  password: ${{ github.token }}
+
+            - name: Build and push
+              uses: docker/build-push-action@v7
+              with:
+                  context: themes
+                  platforms: linux/amd64
+                  push: true
+                  pull: true
+                  tags: |
+                      ghcr.io/dcdude71/piped-themes:latest
+                      ghcr.io/dcdude71/piped-themes:${{ github.sha }}
+                  labels: |
+                      org.opencontainers.image.source=https://github.com/dcdude71/youtube-sync

@@ -69,6 +69,26 @@ services:
       - piped-proxy
       - piped-frontend
 
+  themes:
+    # Learns viewing themes from watch history every night (themes/ in this repo,
+    # built by .github/workflows/themes-image.yml). Served at <api hostname>/themes.
+    image: ghcr.io/dcdude71/piped-themes:latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://piped:${POSTGRES_PASSWORD}@postgres:5432/piped
+      PIPED_API: http://piped:8080
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+      RUN_AT: ${THEMES_RUN_AT:-09:00}   # UTC
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    volumes:
+      - piped-themes:/data
+    depends_on:
+      - postgres
+      - piped
+    container_name: piped-themes
+
   postgres:
     image: pgautoupgrade/pgautoupgrade:16-alpine
     restart: unless-stopped
@@ -82,3 +102,4 @@ services:
 
 volumes:
   piped-proxy: null
+  piped-themes: null
