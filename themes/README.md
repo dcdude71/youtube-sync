@@ -40,7 +40,7 @@ Environment variables, set in `deploy/compose.yaml` (with defaults from `/docker
 
 | Variable | Default | |
 |---|---|---|
-| `DATABASE_URL` | | Piped's Postgres |
+| `PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE` | | Piped's Postgres (or a `DATABASE_URL`, with special characters in the password URL-encoded) |
 | `PIPED_API` | `http://piped:8080` | Piped backend, inside the stack |
 | `OLLAMA_URL` | `http://host.docker.internal:11434` | Empty: no model, word-based names |
 | `OLLAMA_MODEL` | `gemma3:4b` | |

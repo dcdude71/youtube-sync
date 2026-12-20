@@ -24,7 +24,8 @@ import psycopg
 
 import themes
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://piped:piped@postgres:5432/piped")
+# Empty: connect with the standard PGHOST, PGUSER, PGPASSWORD and PGDATABASE variables, which need no escaping
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
 PIPED_API = os.environ.get("PIPED_API", "http://piped:8080").rstrip("/")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "").rstrip("/")
 OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma3:4b")

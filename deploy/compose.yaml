@@ -75,7 +75,10 @@ services:
     image: ghcr.io/dcdude71/piped-themes:latest
     restart: unless-stopped
     environment:
-      DATABASE_URL: postgresql://piped:${POSTGRES_PASSWORD}@postgres:5432/piped
+      PGHOST: postgres
+      PGUSER: piped
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      PGDATABASE: piped
       PIPED_API: http://piped:8080
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
